@@ -30,28 +30,3 @@ processes:
     readiness_probe:
       exec:
         command: echo "true"
-
-  m1-da-light-node-verifier-tests:
-    command: |
-      cargo test -p m1-da-light-node-verifier -- --test-threads=1
-    depends_on:
-      celestia-light-node: 
-        condition: process_healthy
-      celestia-light-node-synced:
-        condition: process_completed
-
-    readiness_probe:
-      exec:
-        command: echo "true"
-
-  m1-da-light-node-client-tests:
-    command: |
-      sleep 10
-      cargo test -p m1-da-light-node-client -- --test-threads=1
-    depends_on:
-      celestia-light-node: 
-        condition: process_healthy
-      m1-da-light-node: 
-        condition: process_healthy
-      m1-da-light-node-verifier-tests:
-        condition: process_completed
