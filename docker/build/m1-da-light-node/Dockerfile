@@ -8,5 +8,4 @@ WORKDIR /tmp/build
 RUN nix \
     --extra-experimental-features "nix-command flakes" \
     --option filter-syscalls false \
-    develop --command bash  -c "echo built"
-
+    develop --command bash  -c "cargo build"
