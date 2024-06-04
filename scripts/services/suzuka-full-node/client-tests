@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -e
+
+set -a  # Automatically export all variables
+source $DOT_MOVEMENT/env/celestia/.env
+source $DOT_MOVEMENT/env/move/.env
+set +a  # Disable automatic export
+
+cargo test -p suzuka-client -- --test-threads=1
