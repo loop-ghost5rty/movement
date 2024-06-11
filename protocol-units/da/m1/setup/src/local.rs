@@ -31,7 +31,7 @@ impl Local {
 
     async fn initialize_celestia_config(
         &self, 
-        dot_movement: &DotMovement,
+        dot_movement: DotMovement,
         config : m1_da_light_node_util::Config,
     ) -> Result<m1_da_light_node_util::Config, anyhow::Error>  {
 
@@ -59,69 +59,46 @@ impl Local {
 
     async fn setup_celestia(
         &self, 
-        dot_movement_path: DotMovement,
+        dot_movement: DotMovement,
         config : m1_da_light_node_util::Config,
     ) -> Result<m1_da_light_node_util::Config, anyhow::Error> {
 
-        let dot_movement_path = dot_movement_path.get_path();
-        config.celestia_chain_id.get_or_insert(Self::random_chain_id());
-        let celestia_chain_id = config.try_celestia_chain_id()?;
-        config.celestia_namespace.get_or_insert(Self::random_namespace());
-        config.celestia_app_path.replace(
-            dot_movement_path.join("celestia").join(celestia_chain_id.clone()).join(".celestia-app")
-        );
-        config.celestia_node_path.replace(
-            dot_movement_path.join("celestia").join(celestia_chain_id.clone()).join(".celestia-node")
-        );
+        let config = self.initialize_celestia_config(dot_movement, config).await?;
 
-        if self.check_folder_exists(&celestia_app_path).await? {
-            println!("The folder {} exists. Deleting it...", celestia_app_path);
-            self.delete_folder(&celestia_app_path).await?;
-            println!("Folder deleted.");
-        } else {
-            println!("The folder {} does not exist.", celestia_app_path);
-        }
-
-        let coins = "1000000000000000utia";
+        info!("Initializing the Celestia App.");
         run_command("celestia-appd", &["init", &celestia_chain_id, "--chain-id", &celestia_chain_id, "--home", &celestia_app_path]).await?;
+
+        info!("Adding the validator key.");
         run_command("celestia-appd", &["keys", "add", "validator", "--keyring-backend=test", "--home", &celestia_app_path]).await?;
-        let validator_address = self.get_validator_address(&celestia_app_path).await?;
+
+        info!("Adding the validator key.");
+        let validator_address = run_command(
+            "celestia-appd",
+            &["keys", "add", "validator", "--keyring-backend=test", "--home", home],
+        ).await?.trim().to_string();
+        config.celestia_validator_address.replace(validator_address.clone());
+
+        info!("Adding the genesis account.");
+        let coins = "1000000000000000utia";
         run_command("celestia-appd", &["add-genesis-account", &validator_address, coins, "--home", &celestia_app_path]).await?;
+
+        info!("Creating the genesis transaction.");
         run_command("celestia-appd", &["gentx", "validator", "5000000000utia", "--keyring-backend=test", "--chain-id", &celestia_chain_id, "--home", &celestia_app_path]).await?;
+
+        info!("Collecting the genesis transactions.");
         run_command("celestia-appd", &["collect-gentxs", "--home", &celestia_app_path]).await?;
 
-        self.update_config(&celestia_app_path).await?;
+        info!("Setting up sed");
+        self.setup_sed(&celestia_app_path).await?;
 
+        info!("Copying keys from Celestia App to Celestia Node.");
         self.copy_keys(&celestia_app_path, &celestia_node_path).await?;
 
         Ok(())
     }
 
-    async fn check_folder_exists(&self, path: &str) -> Result<bool, anyhow::Error> {
-        match fs::metadata(path).await {
-            Ok(metadata) => Ok(metadata.is_dir()),
-            Err(_) => Ok(false),
-        }
-    }
 
-    async fn delete_folder(&self, path: &str) -> Result<(), anyhow::Error> {
-        fs::remove_dir_all(path).await?;
-        Ok(())
-    }
-
-    async fn get_validator_address(&self, home: &str) -> Result<String, anyhow::Error> {
-        let output = Command::new("celestia-appd")
-            .args(&["keys", "show", "validator", "-a", "--keyring-backend=test", "--home", home])
-            .output()
-            .await?;
-        if output.status.success() {
-            Ok(String::from_utf8(output.stdout)?.trim().to_string())
-        } else {
-            Err(anyhow!("Failed to get validator address"))
-        }
-    }
-
-    async fn update_config(&self, home: &str) -> Result<(), anyhow::Error> {
+    async fn setup_sed(&self, home: &str) -> Result<(), anyhow::Error> {
         let config_path = format!("{}/config/config.toml", home);
         let sed_commands = [
             ("s#\"tcp://127.0.0.1:26657\"#\"tcp://0.0.0.0:26657\"#g", &config_path),
@@ -168,12 +145,15 @@ impl M1DaLightNodeSetupOperations for Local {
         dot_movement : DotMovement,
         config : m1_da_light_node_util::Config,
     ) -> Result<m1_da_light_node_util::Config, anyhow::Error> {
+
+
         info!("Setting up M1 DA Light Node.");
-        self.setup_celestia(
+        let config = self.setup_celestia(
             dot_movement,
             config,
         ).await?;
+
         // Placeholder for returning the actual configuration.
-        Ok(m1_da_light_node_util::Config::default())
+        Ok(config)
     }
 }

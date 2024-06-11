@@ -10,8 +10,8 @@ publish = { workspace = true }
 rust-version = { workspace = true }
 
 [[bin]]
-name = "wait-for-celestia-light-node"
-path = "src/bin/wait_for_light_node.rs"
+name = "setup-celestia"
+path = "src/bin/setup-celestia.rs"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
