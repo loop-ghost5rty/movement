@@ -20,6 +20,10 @@ url = { workspace = true }
 rand = { workspace = true }
 maptos-execution-util = { workspace = true }
 commander = { workspace = true }
+buildtime = { workspace = true }
+buildtime-helpers = { workspace = true }
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"
 
 [lints]
 workspace = true
