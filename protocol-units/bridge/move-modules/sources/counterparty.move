@@ -2,10 +2,13 @@ module MoveBridge::AtomicBridgeCounterParty {
     use std::signer;
     use std::event;
     use std::vector;
-    use std::option::Option;
     use std::timestamp;
-    use aptos_framework::table::Table;
-    use MOVETH::moveth;
+    use aptos_std::smart_table::{Self, SmartTable};
+
+    /// A mapping of bridge transfer IDs to their details
+    struct BridgeTransferStore has key, store {
+        transfers: SmartTable<vector<u8>, BridgeTransferDetails>,
+    }
 
     struct BridgeTransferDetails has key, store {
         exists: bool,
@@ -15,6 +18,8 @@ module MoveBridge::AtomicBridgeCounterParty {
         time_lock: u64,
     }
 
+    #[event]
+    /// An event triggered upon locking assets for a bridge transfer 
     struct BridgeTransferAssetsLockedEvent has store, drop {
         bridge_transfer_id: vector<u8>,
         initiator: address,
@@ -24,24 +29,22 @@ module MoveBridge::AtomicBridgeCounterParty {
         time_lock: u64,
     }
 
+    #[event]
+    /// An event triggered upon completing a bridge transfer
     struct BridgeTransferCompletedEvent has store, drop {
         bridge_transfer_id: vector<u8>,
         secret: vector<u8>,
     }
 
+    #[event]
+    /// An event triggered upon cancelling a bridge transfer
     struct BridgeTransferCancelledEvent has store, drop {
         bridge_transfer_id: vector<u8>,
     }
 
-    // A mapping of bridge transfer IDs to their details
-    struct BridgeTransferStore has key, store {
-        bridge_transfers: Table<vector<u8>, BridgeTransferDetails>,
-    }
-
-
     public fun initialize(owner: &signer) {
         let bridge_transfer_store = BridgeTransferStore {
-            bridge_transfers: Table::new(),
+            transfers: smart_table::new(),
         };
         move_to(owner, bridge_transfer_store);
     }
@@ -53,8 +56,8 @@ module MoveBridge::AtomicBridgeCounterParty {
         time_lock: u64,
         recipient: address,
         amount: u64
-    ): bool {
-        let bridge_transfer_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(initiator));
+    ): bool acquires BridgeTransferStore {
+        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(initiator));
         let details = BridgeTransferDetails {
             exists: true,
             recipient,
@@ -63,11 +66,8 @@ module MoveBridge::AtomicBridgeCounterParty {
             time_lock: timestamp::now_seconds() + time_lock,
         };
 
-        vector::push_back(&bridge_transfer_store.bridge_transfers, details);
-
-        let event_handle = event::new_event_handle<BridgeTransferAssetsLockedEvent>(initiator);
-        event::emit_event(
-            &event_handle,
+        smart_table::add(&mut bridge_store.transfers, bridge_transfer_id, details);
+        event::emit(
             BridgeTransferAssetsLockedEvent {
                 bridge_transfer_id,
                 initiator: signer::address_of(initiator),
@@ -86,9 +86,7 @@ module MoveBridge::AtomicBridgeCounterParty {
         _secret: vector<u8>
     ) {
         // TODO: Implement the logic for completing the bridge transfer
-        let event_handle = event::new_event_handle<BridgeTransferCompletedEvent>(initiator);
-        event::emit_event(
-            &event_handle,
+        event::emit(
             BridgeTransferCompletedEvent {
                 bridge_transfer_id: _bridge_transfer_id,
                 secret: _secret,
@@ -100,9 +98,7 @@ module MoveBridge::AtomicBridgeCounterParty {
         _bridge_transfer_id: vector<u8>
     ) {
         // TODO: Implement the logic for aborting the bridge transfer
-        let event_handle = event::new_event_handle<BridgeTransferCancelledEvent>(initiator);
-        event::emit_event(
-            &event_handle,
+        event::emit(
             BridgeTransferCancelledEvent {
                 bridge_transfer_id: _bridge_transfer_id,
             },
