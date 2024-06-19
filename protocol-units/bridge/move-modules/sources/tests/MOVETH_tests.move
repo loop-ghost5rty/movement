@@ -6,7 +6,7 @@ module MOVETH::moveth_tests{
     use MOVETH::moveth;
     use aptos_framework::object;
 
-    #[test(creator = @0xcafe, minter = @0xface, master_minter = @0xbab, denylister = @0x1)]
+    #[test(creator = @MOVETH, minter = @0xface, master_minter = @0xbab, denylister = @0xcade)]
     fun test_basic_flow(creator: &signer, minter: &signer, master_minter: &signer, denylister: &signer) {
         moveth::init_for_test(creator);
         let receiver_address = @0xcafe1;
@@ -35,8 +35,8 @@ module MOVETH::moveth_tests{
     }
 
 
-    #[test(creator = @0xcafe, pauser = @0xdafe, minter = @0xface, master_minter = @0xbab)]
-    #[expected_failure(abort_code = 2, location = stablecoin::moveth)]
+    #[test(creator = @MOVETH, pauser = @0xdafe, minter = @0xface, master_minter = @0xbab)]
+    #[expected_failure(abort_code = 2, location = MOVETH::moveth)]
     fun test_pause(creator: &signer, pauser: &signer, minter: &signer, master_minter: &signer) {
         moveth::init_for_test(creator);
         let minter_address = signer::address_of(minter);
@@ -45,7 +45,7 @@ module MOVETH::moveth_tests{
     }
 
     // test the ability of a denylisted account to transfer out newly created store
-    #[test(creator = @0xcafe, denylister = @0x1, receiver = @0xdead)]
+    #[test(creator = @MOVETH, denylister = @0xcade, receiver = @0xdead)]
     #[expected_failure(abort_code = 327683, location = aptos_framework::object)]
     fun test_untransferrable_store(creator: &signer, denylister: &signer, receiver: &signer) {
         moveth::init_for_test(creator);
