@@ -1,6 +1,6 @@
 /// moveth based on the moveth FA module 
 /// https://github.com/aptos-labs/aptos-core/blob/main/aptos-move/move-examples/fungible_asset/stablecoin/sources/moveth.move 
-module MOVETH::moveth {
+module moveth::moveth {
     use aptos_framework::account;
     use aptos_framework::dispatchable_fungible_asset;
     use aptos_framework::event;
@@ -26,7 +26,7 @@ module MOVETH::moveth {
     /// The account is denylisted
     const EDENYLISTED: u64 = 5;
 
-    const ASSET_SYMBOL: vector<u8> = b"MOVETH";
+    const ASSET_SYMBOL: vector<u8> = b"moveth";
 
     #[resource_group_member(group = aptos_framework::object::ObjectGroup)]
     struct Roles has key {
@@ -95,9 +95,9 @@ module MOVETH::moveth {
         object::address_to_object(moveth_address())
     }
 
-    /// Called as part of deployment to initialize MOVETH.
+    /// Called as part of deployment to initialize moveth.
     /// Note: The signer has to be the account where the module is published.
-    /// Create a MOVETH token (a new Fungible Asset)
+    /// Create a moveth token (a new Fungible Asset)
     /// Ensure any stores for the stablecoin are untransferable.
     /// Store Roles, Management and State resources in the Metadata object.
     /// Override deposit and withdraw functions of the newly created asset/token to add custom denylist logic.
