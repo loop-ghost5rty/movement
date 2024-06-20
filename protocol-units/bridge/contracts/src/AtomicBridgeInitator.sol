@@ -48,7 +48,9 @@ contract AtomicBridgeInitiator is IAtomicBridgeInitiator, Initializable {
             revert ZeroAmount();
         }
         //Transfer WETH to this contract, revert if transfer fails
-        if (!weth.transferFrom(originator, address(this), _wethAmount)) revert WETHTransferFailed();
+        if (_wethAmount > 0) {
+            if (!weth.transferFrom(originator, address(this), _wethAmount)) revert WETHTransferFailed();
+        }
         // If msg.value is greater than 0, convert ETH to WETH
         if (ethAmount > 0) weth.deposit{value: ethAmount}();
 
@@ -80,9 +82,11 @@ contract AtomicBridgeInitiator is IAtomicBridgeInitiator, Initializable {
         // This should not be done in the contract, this should only release funds
         // to transfer on the other side.
         // Mock transfer to recipient by serializing the address
+        // this is supposed to be removed in production
         address recip;
-        unchecked {
-            recip = address(uint160(uint256(bridgeTransfer.recipient)));
+        bytes32 recipient = bridgeTransfer.recipient;
+        assembly {
+            recip := shr(96, recipient)
         }
         if (!weth.transfer(recip, amount)) revert WETHTransferFailed();
         // payable(bridgeTransfer.recipient).transfer(amount);
