@@ -15,6 +15,7 @@ module atomic_bridge::atomic_bridge_counterparty {
     }
 
     struct BridgeTransferDetails has key, store {
+        initiator: vector<u8>, // eth address
         recipient: address,
         amount: u64,
         hash_lock: vector<u8>,
@@ -30,7 +31,7 @@ module atomic_bridge::atomic_bridge_counterparty {
     /// An event triggered upon locking assets for a bridge transfer 
     struct BridgeTransferAssetsLockedEvent has store, drop {
         bridge_transfer_id: vector<u8>,
-        initiator: address,
+        caller: address,
         recipient: address,
         amount: u64,
         hash_lock: vector<u8>,
@@ -50,7 +51,7 @@ module atomic_bridge::atomic_bridge_counterparty {
         bridge_transfer_id: vector<u8>,
     }
 
-    entry fun initialize(owner: &signer, moveth_minter: address) {
+    entry fun initialize(deployer: &signer, moveth_minter: address) {
         let bridge_transfer_store = BridgeTransferStore {
             pending_transfers: smart_table::new(),
             completed_transfers: smart_table::new(),
@@ -58,33 +59,35 @@ module atomic_bridge::atomic_bridge_counterparty {
         };
         let bridge_config = BridgeConfig {
             moveth_minter,
-            bridge_module_deployer: signer::address_of(owner),
+            bridge_module_deployer: signer::address_of(deployer),
         };
-        move_to(owner, bridge_transfer_store);
-        move_to(owner, bridge_config);
+        move_to(deployer, bridge_transfer_store);
+        move_to(deployer, bridge_config);
     }
 
     public fun lock_bridge_transfer_assets(
-        initiator: &signer,
+        caller: &signer,
+        initiator: vector<u8>, //eth address
         bridge_transfer_id: vector<u8>,
         hash_lock: vector<u8>,
         time_lock: u64,
         recipient: address,
         amount: u64
     ): bool acquires BridgeTransferStore {
-        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(initiator));
+        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(caller));
         let details = BridgeTransferDetails {
             recipient,
+            initiator,
             amount,
             hash_lock,
-            time_lock: timestamp::now_seconds() + time_lock,
+            time_lock: timestamp::now_seconds() + time_lock
         };
 
         smart_table::add(&mut bridge_store.pending_transfers, bridge_transfer_id, details);
         event::emit(
             BridgeTransferAssetsLockedEvent {
                 bridge_transfer_id,
-                initiator: signer::address_of(initiator),
+                caller: signer::address_of(caller),
                 recipient,
                 amount,
                 hash_lock,
@@ -96,23 +99,23 @@ module atomic_bridge::atomic_bridge_counterparty {
     }
 
     public fun complete_bridge_transfer(
-        initiator: &signer,
+        caller: &signer,
         bridge_transfer_id: vector<u8>,
         secret: vector<u8>
     ) acquires BridgeTransferStore, BridgeConfig {
-        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(initiator));
+        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(caller));
         let details: BridgeTransferDetails = smart_table::remove(&mut bridge_store.pending_transfers, bridge_transfer_id);
         assert!(details.recipient != @0x0, 1); 
 
         // check secret against details.hash_lock
-        let config = borrow_global<BridgeConfig>(signer::address_of(initiator));
+        let config = borrow_global<BridgeConfig>(signer::address_of(caller));
 
         // Check secret against details.hash_lock
         let computed_hash = keccak256(secret);
         assert!(computed_hash == details.hash_lock, 2);
 
-        // Mint moveth tokens to the recipient
-        moveth::mint(initiator, details.recipient, details.amount);
+        // Mint moveth tokens to the recipient, caller must me a minter of moveth
+        moveth::mint(caller, details.recipient, details.amount);
 
         smart_table::add(&mut bridge_store.completed_transfers, bridge_transfer_id, details);
         event::emit(
@@ -124,12 +127,12 @@ module atomic_bridge::atomic_bridge_counterparty {
     }
 
     public fun abort_bridge_transfer(
-        initiator: &signer,
+        caller: &signer,
         bridge_transfer_id: vector<u8>
     ) acquires BridgeTransferStore, BridgeConfig {
         // check that the signer is the bridge_module_deployer
-        assert!(signer::address_of(initiator) == borrow_global<BridgeConfig>(signer::address_of(initiator)).bridge_module_deployer, 1);
-        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(initiator));
+        assert!(signer::address_of(caller) == borrow_global<BridgeConfig>(signer::address_of(caller)).bridge_module_deployer, 1);
+        let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(caller));
         let details: BridgeTransferDetails = smart_table::remove(&mut bridge_store.pending_transfers, bridge_transfer_id);
         assert!(details.recipient != @0x0, 1); 
         smart_table::add(&mut bridge_store.aborted_transfers, bridge_transfer_id, details);
@@ -169,29 +172,23 @@ module atomic_bridge::atomic_bridge_counterparty {
         creator: &signer,
         moveth: &signer,
     ) acquires BridgeTransferStore, BridgeConfig {
-        let msg:vector<u8> = b"here";
         timestamp::set_time_has_started_for_testing(aptos_framework);
-        debug::print(&utf8(msg));
         moveth::init_for_test(moveth);
         let receiver_address = @0xcafe1;
 
         // the master minter sets creator to be a minter
         moveth::add_minter(master_minter, signer::address_of(creator));
+
         //creator now mints themselves 100 moveth
         moveth::mint(creator, signer::address_of(creator), 100);
         let asset = moveth::metadata();
-        debug::print(&utf8(msg));
         assert!(primary_fungible_store::balance(signer::address_of(creator), asset) == 100, 0);
 
-        debug::print(&utf8(msg));
-
-        let initiator = signer::address_of(creator); 
+        let initiator = b"0x123"; //In real world this would be an ethereum address
         let recipient = @0xface; 
 
         // In this case the moveth_minter (2nd param) is also the creator.
         initialize(creator, signer::address_of(creator));
-
-        debug::print(&utf8(msg));
 
         let bridge_transfer_id = b"transfer1";
         let secret = b"secret";
@@ -201,6 +198,7 @@ module atomic_bridge::atomic_bridge_counterparty {
 
         let result = lock_bridge_transfer_assets(
             creator,
+            initiator,
             bridge_transfer_id,
             hash_lock,
             time_lock,
@@ -214,8 +212,9 @@ module atomic_bridge::atomic_bridge_counterparty {
         let bridge_store = borrow_global<BridgeTransferStore>(signer::address_of(creator));
         let transfer_details: &BridgeTransferDetails = smart_table::borrow(&bridge_store.pending_transfers, bridge_transfer_id);
         assert!(transfer_details.recipient == recipient, 2);
-        assert!(transfer_details.amount == amount, 3);
-        assert!(transfer_details.hash_lock == hash_lock, 4);
+        assert!(transfer_details.initiator == initiator, 3);
+        assert!(transfer_details.amount == amount, 5);
+        assert!(transfer_details.hash_lock == hash_lock, 5);
 
        let secret = b"secret"; 
        let msg:vector<u8> = b"secret";
@@ -234,5 +233,7 @@ module atomic_bridge::atomic_bridge_counterparty {
         let transfer_details: &BridgeTransferDetails = smart_table::borrow(&bridge_store.completed_transfers, bridge_transfer_id);
         assert!(transfer_details.recipient == recipient, 1);
         assert!(transfer_details.amount == amount, 2);
+        assert!(transfer_details.hash_lock == hash_lock, 3);
+        assert!(transfer_details.initiator == initiator, 4);
     }
 }
