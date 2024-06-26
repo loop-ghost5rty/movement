@@ -31,7 +31,6 @@ module atomic_bridge::atomic_bridge_counterparty {
     /// An event triggered upon locking assets for a bridge transfer 
     struct BridgeTransferAssetsLockedEvent has store, drop {
         bridge_transfer_id: vector<u8>,
-        caller: address,
         recipient: address,
         amount: u64,
         hash_lock: vector<u8>,
@@ -42,7 +41,7 @@ module atomic_bridge::atomic_bridge_counterparty {
     /// An event triggered upon completing a bridge transfer
     struct BridgeTransferCompletedEvent has store, drop {
         bridge_transfer_id: vector<u8>,
-        secret: vector<u8>,
+        pre_image: vector<u8>,
     }
 
     #[event]
@@ -51,14 +50,14 @@ module atomic_bridge::atomic_bridge_counterparty {
         bridge_transfer_id: vector<u8>,
     }
 
-    entry fun initialize(deployer: &signer, moveth_minter: address) {
+    entry fun init_module(deployer: &signer, moveth_minter: &signer) {
         let bridge_transfer_store = BridgeTransferStore {
             pending_transfers: smart_table::new(),
             completed_transfers: smart_table::new(),
             aborted_transfers: smart_table::new(),
         };
         let bridge_config = BridgeConfig {
-            moveth_minter,
+            moveth_minter: signer::address_of(moveth_minter),
             bridge_module_deployer: signer::address_of(deployer),
         };
         move_to(deployer, bridge_transfer_store);
@@ -87,7 +86,6 @@ module atomic_bridge::atomic_bridge_counterparty {
         event::emit(
             BridgeTransferAssetsLockedEvent {
                 bridge_transfer_id,
-                caller: signer::address_of(caller),
                 recipient,
                 amount,
                 hash_lock,
@@ -101,17 +99,12 @@ module atomic_bridge::atomic_bridge_counterparty {
     public fun complete_bridge_transfer(
         caller: &signer,
         bridge_transfer_id: vector<u8>,
-        secret: vector<u8>
-    ) acquires BridgeTransferStore, BridgeConfig {
+        pre_image: vector<u8>
+    ) acquires BridgeTransferStore {
         let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(caller));
         let details: BridgeTransferDetails = smart_table::remove(&mut bridge_store.pending_transfers, bridge_transfer_id);
-        assert!(details.recipient != @0x0, 1); 
-
-        // check secret against details.hash_lock
-        let config = borrow_global<BridgeConfig>(signer::address_of(caller));
-
         // Check secret against details.hash_lock
-        let computed_hash = keccak256(secret);
+        let computed_hash = keccak256(pre_image);
         assert!(computed_hash == details.hash_lock, 2);
 
         // Mint moveth tokens to the recipient, caller must me a minter of moveth
@@ -121,7 +114,7 @@ module atomic_bridge::atomic_bridge_counterparty {
         event::emit(
             BridgeTransferCompletedEvent {
                 bridge_transfer_id,
-                secret,
+                pre_image,
             },
         );
     }
@@ -134,7 +127,10 @@ module atomic_bridge::atomic_bridge_counterparty {
         assert!(signer::address_of(caller) == borrow_global<BridgeConfig>(signer::address_of(caller)).bridge_module_deployer, 1);
         let bridge_store = borrow_global_mut<BridgeTransferStore>(signer::address_of(caller));
         let details: BridgeTransferDetails = smart_table::remove(&mut bridge_store.pending_transfers, bridge_transfer_id);
-        assert!(details.recipient != @0x0, 1); 
+
+        // Ensure the timelock has expired
+        assert!(timestamp::now_seconds() > details.time_lock, 2);
+
         smart_table::add(&mut bridge_store.aborted_transfers, bridge_transfer_id, details);
         event::emit(
             BridgeTransferCancelledEvent {
@@ -144,18 +140,18 @@ module atomic_bridge::atomic_bridge_counterparty {
     }
 
     #[test(creator = @atomic_bridge)]
-    fun test_initialize(
+    fun test_init_module(
         creator: &signer,
     ) acquires BridgeTransferStore, BridgeConfig {
         let owner = signer::address_of(creator);
         let moveth_minter = @0x1; 
-        initialize(creator, moveth_minter);
+        init_module(creator, creator);
 
-        // Verify that the BridgeTransferStore and BridgeConfig have been initialized
+        // Verify that the BridgeTransferStore and BridgeConfig have been init_moduled
         let bridge_store = borrow_global<BridgeTransferStore>(signer::address_of(creator));
         let bridge_config = borrow_global<BridgeConfig>(signer::address_of(creator));
 
-        assert!(bridge_config.moveth_minter == moveth_minter, 1);
+        assert!(bridge_config.moveth_minter == signer::address_of(creator), 1);
         assert!(bridge_config.bridge_module_deployer == owner, 2);
     }
 
@@ -171,7 +167,7 @@ module atomic_bridge::atomic_bridge_counterparty {
         minter: &signer,
         creator: &signer,
         moveth: &signer,
-    ) acquires BridgeTransferStore, BridgeConfig {
+    ) acquires BridgeTransferStore {
         timestamp::set_time_has_started_for_testing(aptos_framework);
         moveth::init_for_test(moveth);
         let receiver_address = @0xcafe1;
@@ -188,11 +184,11 @@ module atomic_bridge::atomic_bridge_counterparty {
         let recipient = @0xface; 
 
         // In this case the moveth_minter (2nd param) is also the creator.
-        initialize(creator, signer::address_of(creator));
+        init_module(creator, creator);
 
         let bridge_transfer_id = b"transfer1";
-        let secret = b"secret";
-        let hash_lock = keccak256(secret); // Compute the hash lock using keccak256
+        let pre_image = b"secret";
+        let hash_lock = keccak256(pre_image); // Compute the hash lock using keccak256
         let time_lock = 3600;
         let amount = 100;
 
@@ -216,14 +212,14 @@ module atomic_bridge::atomic_bridge_counterparty {
         assert!(transfer_details.amount == amount, 5);
         assert!(transfer_details.hash_lock == hash_lock, 5);
 
-       let secret = b"secret"; 
+       let pre_image = b"secret"; 
        let msg:vector<u8> = b"secret";
         debug::print(&utf8(msg));
 
        complete_bridge_transfer(
-           creator,
+           master_minter,
            bridge_transfer_id,
-           secret
+           pre_image 
        );
 
         debug::print(&utf8(msg));
