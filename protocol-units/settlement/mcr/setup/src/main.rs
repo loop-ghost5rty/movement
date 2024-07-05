@@ -17,7 +17,7 @@ async fn main() -> Result<(), anyhow::Error> {
 
 	// get the config file
 	let dot_movement = dot_movement::DotMovement::try_from_env()?;
-	let mut config_file = dot_movement.try_get_or_create_config_file().await?;
+	let config_file = dot_movement.try_get_or_create_config_file().await?;
 
 	// get a matching godfig object
 	let godfig : Godfig<Config, ConfigFile> = Godfig::new(ConfigFile::new(config_file), vec![
@@ -30,12 +30,12 @@ async fn main() -> Result<(), anyhow::Error> {
         let local = Local::default();
 		match config {
 			Some(config) => {
-				let config = local.setup(&dot_movement, config).await?;
+				let (config, _) = local.setup(&dot_movement, config).await?;
 				Ok(Some(config))
 			},
 			None => {
 				let config = Config::default();
-				let config = local.setup(&dot_movement, config).await?;
+				let (config, _ ) = local.setup(&dot_movement, config).await?;
 				Ok(Some(config))
 			}
 		}
