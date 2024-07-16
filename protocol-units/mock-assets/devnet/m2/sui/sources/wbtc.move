@@ -1,4 +1,4 @@
-module mock_tokens::btc {
+module mock_tokens::wbtc {
   use sui::coin;
   use sui::url::new_unsafe_from_bytes;
 
@@ -8,7 +8,7 @@ module mock_tokens::btc {
       let (treasury_cap, metadata) = coin::create_currency<WBTC>(
             witness, 
             9, 
-            b"BTC",
+            b"WBTC",
             b"Bitcoin", 
             b"The first cryptocurrency!", 
             option::some(new_unsafe_from_bytes(b"https://imagedelivery.net/cBNDGgkrsEA-b_ixIp9SkQ/btc.png/public")), 
