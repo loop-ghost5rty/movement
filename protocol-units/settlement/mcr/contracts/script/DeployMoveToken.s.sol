@@ -37,40 +37,6 @@ contract DeployMoveToken is Script {
         // forge script DeployMoveToken --fork-url https://eth-sepolia.api.onfinality.io/public
         safe = Safe(payable(address(0x00db70A9e12537495C359581b7b3Bc3a69379A00)));
 
-        // safeProxyFactory = new SafeProxyFactory();
-        // safeSingleton = new Safe();
-        // compatibilityFallbackHandler = new CompatibilityFallbackHandler();
-
-        // address[] memory signers = new address[](5);
-
-        // signers[0] = vm.addr(signer);
-        // signers[1] = string2Address("Bob");
-        // signers[2] = string2Address("Charlie");
-        // signers[3] = string2Address("David");
-        // signers[4] = string2Address("Eve");
-
-        // safe = Safe(
-        //     payable(
-        //         address(
-        //             safeProxyFactory.createProxyWithNonce(
-        //                 address(safeSingleton),
-        //                 abi.encodeWithSignature(
-        //                     safeSetupSignature,
-        //                     signers,
-        //                     3,
-        //                     address(compatibilityFallbackHandler),
-        //                     "0x",
-        //                     address(0x0),
-        //                     address(0x0),
-        //                     0,
-        //                     payable(address(0x0))
-        //                 ),
-        //                 0
-        //             )
-        //         )
-        //     )
-        // );
-
         uint256 minDelay = 1 days;
         address[] memory proposers = new address[](5);
         address[] memory executors = new address[](1);
