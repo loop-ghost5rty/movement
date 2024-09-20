@@ -20,7 +20,6 @@ contract MOVETokenDeployer is Helper {
     // testnet
     // forge script MOVETokenDeployer --fork-url https://eth-sepolia.api.onfinality.io/public
     // Safes should be already deployed
-    address moveAdmin;
     bytes32 public salt = 0x00000000000000000000000012bb669b1a73513f43bb92816a3461b7717f3638;
     bytes32 public constant DEFAULT_ADMIN_ROLE = 0x00;
 
@@ -47,12 +46,12 @@ contract MOVETokenDeployer is Helper {
                 // if move is already deployed, upgrade it
                 _upgradeMove() : revert("MOVE: both admin and proxy should be registered");
         
-        require(MOVEToken(address(moveProxy)).balanceOf(address(deployment.movementFoundationSafe)) == 1000000000000000000, "Movement Foundation Safe balance is wrong");
-        require(MOVEToken(address(moveProxy)).decimals() == 8, "Decimals are expected to be 8"); 
-        require(MOVEToken(address(moveProxy)).totalSupply() == 1000000000000000000,"Total supply is wrong");
-        require(MOVEToken(address(moveProxy)).hasRole(DEFAULT_ADMIN_ROLE, address(deployment.movementFoundationSafe)),"Movement Foundation expected to have token admin role");
-        require(!MOVEToken(address(moveProxy)).hasRole(DEFAULT_ADMIN_ROLE, address(deployment.movementLabsSafe)),"Movement Labs not expected to have token admin role");
-        require(!MOVEToken(address(moveProxy)).hasRole(DEFAULT_ADMIN_ROLE, address(timelock)),"Timelock not expected to have token admin role");
+        require(MOVEToken(deployment.move).balanceOf(address(deployment.movementFoundationSafe)) == 1000000000000000000, "Movement Foundation Safe balance is wrong");
+        require(MOVEToken(deployment.move).decimals() == 8, "Decimals are expected to be 8"); 
+        require(MOVEToken(deployment.move).totalSupply() == 1000000000000000000,"Total supply is wrong");
+        require(MOVEToken(deployment.move).hasRole(DEFAULT_ADMIN_ROLE, address(deployment.movementFoundationSafe)),"Movement Foundation expected to have token admin role");
+        require(!MOVEToken(deployment.move).hasRole(DEFAULT_ADMIN_ROLE, address(deployment.movementLabsSafe)),"Movement Labs not expected to have token admin role");
+        require(!MOVEToken(deployment.move).hasRole(DEFAULT_ADMIN_ROLE, address(timelock)),"Timelock not expected to have token admin role");
         vm.stopBroadcast();
     }
 
@@ -79,11 +78,11 @@ contract MOVETokenDeployer is Helper {
         console.log("MOVE: upgrading");
         MOVEToken newMoveImplementation = new MOVEToken();
         timelock.schedule(
-            address(moveAdmin),
+            deployment.moveAdmin,
             0,
             abi.encodeWithSignature(
                 "upgradeAndCall(address,address,bytes)",
-                address(moveProxy),
+                deployment.move,
                 address(newMoveImplementation),
                 abi.encodeWithSignature("initialize(address)", deployment.movementFoundationSafe)
             ),
