@@ -1,9 +1,11 @@
-use anyhow::{anyhow, Context};
-use commander::run_command;
+use alloy::node_bindings::{Anvil, AnvilInstance};
 use dot_movement::DotMovement;
-use bridge_config::Config;
-
-use tracing::info;
+use bridge_config::common::bridge::Config as BridgeConfig;
+use bridge_service::chains::movement::client::{MovementClient, Config as MovementConfig};
+use bridge_service::chains::ethereum::client::{EthClient, Config as EthConfig};
+use godfig::{backend::config_file::ConfigFile, Godfig};
+use tokio::process::Child;
+use tracing_subscriber::EnvFilter;
 
 /// The local setup strategy for MCR settlement
 #[derive(Debug, Clone)]
@@ -27,8 +29,8 @@ impl Local {
         async fn setup(
                 &self, 
                 dot_movement: &DotMovement,
-		mut config: Config,
-        ) -> Result<(AnvilInstance, Child), anyhow::Error> {
+		mut config: BridgeConfig,
+        ) -> Result<(BridgeConfig, AnvilInstance, Child), anyhow::Error> {
                 // Initialize tracing
                 tracing_subscriber::fmt()
                         .with_env_filter(
@@ -48,18 +50,9 @@ impl Local {
                 let eth_client = EthClient::new(eth_config).await?;
                 let anvil = Anvil::new().port(eth_client.rpc_port()).spawn();
                     
-                let (movement_client, child) = MovementClient::new_for_test(MovementConfig::build_for_test()).await?; 
+                let (_movement_client, child) = MovementClient::new_for_test(MovementConfig::build_for_test()).await?; 
         
-                // Run a godfig transaction to update the file
-                godfig
-                        .try_transaction(|config| async move {
-                        println!("Config: {:?}", config);
-                        let (config, _) = setup().await?;
-                        Ok(Some(config))
-                        })
-                        .await?;
-        
-                Ok((anvil, child))
+                Ok((config, anvil, child))
         }
 
 }
