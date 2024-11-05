@@ -20,7 +20,7 @@ use bridge_service::{
 			utils::MovementAddress,
 		},
 	},
-	types::{Amount, AssetType, BridgeAddress, HashLock, HashLockPreImage},
+	types::{Amount, BridgeAddress, HashLock, HashLockPreImage},
 };
 use futures::StreamExt;
 use tracing::info;
@@ -62,7 +62,7 @@ async fn initiate_eth_bridge_transfer(
 
 	// Get the ETH balance for the initiator address
 
-	let eth_value = U256::from(amount.eth_value().clone());
+	let eth_value = U256::from(amount.0.clone());
 	info!("Eth value: {}", eth_value);
 	let approve_call = mock_move_token
         .approve(Address::from_str(&config.eth.eth_initiator_contract)?, eth_value)
@@ -96,17 +96,17 @@ async fn initiate_eth_bridge_transfer(
 		recipient_address.0.try_into().expect("Recipient address must be 32 bytes");
 
 	info!("Before initiate");
-	info!("Amount: {}", U256::from(amount.weth_value()));
+	info!("Amount: {}", U256::from(amount.0));
 	info!("Recipient: {}", FixedBytes(recipient_bytes));
 	info!("hashLock: {}", FixedBytes(hash_lock.0));
 
 	let call = contract
 		.initiateBridgeTransfer(
-			U256::from(amount.weth_value()),
+			U256::from(amount.0),
 			FixedBytes(recipient_bytes),
 			FixedBytes(hash_lock.0),
 		)
-		.value(U256::from(amount.eth_value()))
+		.value(U256::from(amount.0))
 		.from(*initiator_address.0);
 	let _ = send_transaction(
 		call,
@@ -147,8 +147,7 @@ async fn test_bridge_transfer_eth_movement_happy_path() -> Result<(), anyhow::Er
 	tracing::info!("Call initiate_transfer on Eth");
 	let hash_lock_pre_image = HashLockPreImage::random();
 	let hash_lock = HashLock(From::from(keccak256(hash_lock_pre_image)));
-	let amount = Amount(AssetType::EthAndWeth((1, 1)));
-
+	let amount = Amount(1);
 	initiate_eth_bridge_transfer(
 		&config,
 		HarnessEthClient::get_initiator_private_key(&config),

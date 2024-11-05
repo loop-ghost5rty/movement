@@ -10,9 +10,7 @@ use bridge_service::chains::{bridge_contracts::BridgeContract, ethereum::types::
 use bridge_service::chains::{
 	ethereum::types::EthAddress, movement::client_framework::MovementClientFramework,
 };
-use bridge_service::types::{
-	Amount, AssetType, BridgeAddress, BridgeTransferId, HashLock, HashLockPreImage,
-};
+use bridge_service::types::{Amount, BridgeAddress, BridgeTransferId, HashLock, HashLockPreImage};
 use tokio::time::{sleep, Duration};
 use tokio::{self};
 use tracing::info;
@@ -48,7 +46,7 @@ async fn test_movement_client_lock_transfer() -> Result<(), anyhow::Error> {
 				HashLock(args.hash_lock.0),
 				BridgeAddress(args.initiator.clone()),
 				BridgeAddress(args.recipient.clone().into()),
-				Amount(AssetType::Moveth(args.amount)),
+				Amount(args.amount),
 			)
 			.await
 			.expect("Failed to lock bridge transfer");
@@ -112,7 +110,7 @@ async fn test_movement_client_complete_transfer() -> Result<(), anyhow::Error> {
 				HashLock(args.hash_lock.0),
 				BridgeAddress(args.initiator.clone()),
 				BridgeAddress(args.recipient.clone().into()),
-				Amount(AssetType::Moveth(args.amount)),
+				Amount(args.amount),
 			)
 			.await
 			.expect("Failed to lock bridge transfer");
@@ -157,7 +155,7 @@ async fn test_movement_client_complete_transfer() -> Result<(), anyhow::Error> {
 			"Initiator address does not match"
 		);
 		assert_eq!(details.recipient_address.0, args.recipient);
-		assert_eq!(details.amount.0, AssetType::Moveth(args.amount));
+		assert_eq!(details.amount.0, args.amount);
 		assert_eq!(details.state, 2, "Bridge transfer is supposed to be completed but it's not.");
 
 		Ok(())
@@ -197,7 +195,7 @@ async fn test_movement_client_abort_transfer() -> Result<(), anyhow::Error> {
 				HashLock(args.hash_lock.0),
 				BridgeAddress(args.initiator.clone()),
 				BridgeAddress(args.recipient.clone().into()),
-				Amount(AssetType::Moveth(args.amount)),
+				Amount(args.amount),
 			)
 			.await
 			.expect("Failed to lock bridge transfer");
@@ -242,7 +240,7 @@ async fn test_movement_client_abort_transfer() -> Result<(), anyhow::Error> {
 			"Initiator address does not match"
 		);
 		assert_eq!(details.recipient_address.0, args.recipient);
-		assert_eq!(details.amount.0, AssetType::Moveth(args.amount));
+		assert_eq!(details.amount.0, args.amount);
 		assert_eq!(details.state, 3, "Bridge transfer is supposed to be cancelled but it's not.");
 
 		Ok(())
@@ -295,7 +293,7 @@ async fn test_eth_client_should_successfully_call_initiate_transfer_only_eth() {
 			BridgeAddress(EthAddress(signer_address)),
 			BridgeAddress(recipient),
 			HashLock(EthHash(hash_lock).0),
-			Amount(AssetType::EthAndWeth((1, 0))), // Eth
+			Amount(1000),
 		)
 		.await
 		.expect("Failed to initiate bridge transfer");
@@ -324,7 +322,7 @@ async fn test_eth_client_should_successfully_call_initiate_transfer_only_weth() 
 			BridgeAddress(EthAddress(signer_address)),
 			BridgeAddress(recipient),
 			HashLock(EthHash(hash_lock).0),
-			Amount(AssetType::EthAndWeth((0, 1))),
+			Amount(1000),
 		)
 		.await
 		.expect("Failed to initiate bridge transfer");
@@ -353,7 +351,7 @@ async fn test_eth_client_should_successfully_call_initiate_transfer_eth_and_weth
 			BridgeAddress(EthAddress(signer_address)),
 			BridgeAddress(recipient),
 			HashLock(EthHash(hash_lock).0),
-			Amount(AssetType::EthAndWeth((1, 1))),
+			Amount(1000),
 		)
 		.await
 		.expect("Failed to initiate bridge transfer");
@@ -376,7 +374,7 @@ async fn test_client_should_successfully_get_bridge_transfer_id() {
 			BridgeAddress(EthAddress(signer_address)),
 			BridgeAddress(recipient),
 			HashLock(EthHash(hash_lock).0),
-			Amount(AssetType::EthAndWeth((1000, 0))), // Eth
+			Amount(1000),
 		)
 		.await
 		.expect("Failed to initiate bridge transfer");
@@ -405,7 +403,7 @@ async fn test_eth_client_should_successfully_complete_transfer() {
 			BridgeAddress(EthAddress(signer_address)),
 			BridgeAddress(recipient_bytes),
 			HashLock(EthHash(hash_lock).0),
-			Amount(AssetType::EthAndWeth((42, 0))),
+			Amount(1000),
 		)
 		.await
 		.expect("Failed to initiate bridge transfer");
