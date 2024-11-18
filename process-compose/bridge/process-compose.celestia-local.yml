@@ -11,7 +11,7 @@ processes:
       export ETH_RPC_CONNECTION_PORT=8090
       export MAYBE_RUN_LOCAL=true
       export MAYBE_DEPLOY_MCR=true
-      suzuka-full-node-setup
+      movement-full-node-setup
     depends_on:
       build:
         condition: process_completed_successfully
