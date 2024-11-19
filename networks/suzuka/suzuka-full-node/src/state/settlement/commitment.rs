@@ -9,7 +9,7 @@ use tracing::info;
 #[derive(Debug, Parser, Clone)]
 #[clap(
 	rename_all = "kebab-case",
-	about = "Gets the block commitment that the node would make at a certain height. v0 ignores super block logic."
+	about = "Gets the block commitment that this validator (or another provided validator) has settled at a given height."
 )]
 pub struct Commitment {
 	#[clap(flatten)]
@@ -36,7 +36,7 @@ impl Commitment {
 		};
 
 		executor.revert_block_head_to(height).await?;
-		let commitment = executor.get_block_commitment_by_height(height).await?;
+		let commitment = executor.get_posted_commitment_at_height(height).await?;
 
 		// Use println as this is standard (non-logging output)
 		println!("{:?}", commitment);
