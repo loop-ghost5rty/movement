@@ -4,7 +4,7 @@ processes:
 
   setup:
     environment:
-      - "KNOWN_FRAMEWORK_RELEASE=biarritz-rc1"
+      - "KNOWN_FRAMEWORK_RELEASE=elsa"
 
   test-migrate-elsa-to-biarritz-rc1:
     command: |
