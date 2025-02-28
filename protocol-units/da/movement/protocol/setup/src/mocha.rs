@@ -1,8 +1,6 @@
 use crate::common;
-use anyhow::Context;
-use commander::run_command;
 use dot_movement::DotMovement;
-use movement_da_util::config::local::Config;
+use movement_da_util::config::Config;
 use tracing::info;
 
 #[derive(Debug, Clone)]
@@ -13,70 +11,24 @@ impl Mocha {
 		Self
 	}
 
-	pub async fn get_mocha_11_address(&self) -> Result<String, anyhow::Error> {
-		// get the json from celkey
-		// cel-key list --node.type light --keyring-backend test --p2p.network mocha --output json
-		let json_string = run_command(
-			"cel-key",
-			&[
-				"list",
-				"--node.type",
-				"light",
-				"--keyring-backend",
-				"test",
-				"--p2p.network",
-				"mocha",
-				"--output",
-				"json",
-			],
-		)
-		.await?;
-
-		let json_string = json_string
-			.lines()
-			.last()
-			.context("Failed to get the last line of the json string.")?;
-
-		info!("Mocha 11 address json: {}", json_string);
-
-		// use serde to convert to json
-		let json: serde_json::Value = serde_json::from_str(&json_string)
-			.context("Failed to convert json string to json value for celestia address.")?;
-
-		// q -r '.[0].address'
-		let address = json
-			.get(0)
-			.context("Failed to get the first element of the json array.")?
-			.get("address")
-			.context("Failed to get the address field from the json object.")?
-			.as_str()
-			.context("Failed to convert the address field to a string.")?;
-
-		Ok(address.to_string())
-	}
-
-	pub async fn celestia_light_init(&self) -> Result<(), anyhow::Error> {
-		// celestia light init --p2p.network mocha
-		run_command("celestia", &["light", "init", "--p2p.network", "mocha"]).await?;
-
-		Ok(())
+	async fn celestia_light_init(
+		&self,
+		dot_movement: &DotMovement,
+		config: &Config,
+	) -> Result<(), anyhow::Error> {
+		common::celestia::celestia_light_init(dot_movement, config, "mocha").await
 	}
 
 	pub async fn get_da_block_height(&self) -> Result<u64, anyhow::Error> {
-		let response = reqwest::get("https://rpc-mocha.pops.one/block").await?.text().await?;
-
-		Ok(response.parse().context("Failed to parse the response to a u64.")?)
+		common::celestia::current_block_height("https://rpc-mocha.pops.one").await
 	}
 
-	pub async fn get_auth_token(&self) -> Result<String, anyhow::Error> {
-		// celestia light auth admin --p2p.network mocha
-		let auth_token =
-			run_command("celestia", &["light", "auth", "admin", "--p2p.network", "mocha"])
-				.await?
-				.trim()
-				.to_string();
-
-		Ok(auth_token)
+	async fn get_auth_token(
+		&self,
+		dot_movement: &DotMovement,
+		config: &Config,
+	) -> Result<String, anyhow::Error> {
+		common::celestia::get_auth_token(dot_movement, config, "mocha").await
 	}
 
 	pub async fn setup_celestia(
@@ -89,15 +41,14 @@ impl Mocha {
 		let mut config = common::celestia::make_dirs(dot_movement.clone(), config).await?;
 
 		// celestia light init --p2p.network mocha
-		self.celestia_light_init().await?;
-
-		// get the mocha 11 address
-		let address = self.get_mocha_11_address().await?;
-		config.appd.celestia_validator_address.replace(address.clone());
+		self.celestia_light_init(&dot_movement, &config).await?;
 
 		// get the auth token
-		let auth_token = self.get_auth_token().await?;
+		let auth_token = self.get_auth_token(&dot_movement, &config).await?;
 		config.appd.celestia_auth_token.replace(auth_token.clone());
+
+		// get the initial block height
+		config.initial_height = self.get_da_block_height().await?;
 
 		Ok(config)
 	}
