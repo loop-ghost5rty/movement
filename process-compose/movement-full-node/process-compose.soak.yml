@@ -1,0 +1,16 @@
+version: "3"
+
+environment:
+
+processes:
+
+  movement-tests-load-tests:
+    command: |
+      cargo run --bin movement-tests-e2e-soak-alice-bob 
+    depends_on:
+      movement-full-node:
+        condition: process_healthy
+      movement-faucet:
+        condition: process_healthy
+    availability:
+      exit_on_end: true
